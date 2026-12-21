@@ -1,32 +1,33 @@
+
 # Architecture
 
 ## High-Level Architecture
 
-The system is organized as a staged data pipeline. Each stage owns one responsibility and communicates through explicit domain models.
+The system follows a staged data pipeline where each stage is responsible for a specific task and communicates using clearly defined domain models.
 
 Flow:
 
-1. `parsers` read raw files and emit `Candidate` models.
-2. `normalizers` canonicalize field values such as email, phone, skills, dates, and location.
-3. `merger` combines multiple normalized candidates into one canonical record.
-4. `provenance` produces field-level lineage metadata.
-5. `confidence` assigns deterministic field and overall confidence scores.
-6. `projector` maps the internal model into a runtime-configurable output payload.
-7. `validator` enforces the final schema before serialization.
-8. `pipeline` orchestrates the end-to-end flow and the CLI remains thin.
+1. `parsers` read raw files and generate `Candidate` models.
+2. `normalizers` standardize field values such as email, phone, skills, dates, and location.
+3. `merger` combines multiple normalized candidates into a single canonical record.
+4. `provenance` generates field-level lineage information.
+5. `confidence` calculates deterministic confidence scores for individual fields and the overall record.
+6. `projector` converts the internal model into an output payload based on runtime configuration.
+7. `validator` checks the final output against the required schema.
+8. `pipeline` manages the complete process, while the CLI remains lightweight.
 
 ## Component Responsibilities
 
-- `models`: canonical dataclasses and result containers
-- `parsers`: source-specific ingestion adapters
-- `normalizers`: canonicalization rules
-- `merger`: conflict resolution and deduplication
-- `provenance`: field-level output lineage
-- `confidence`: deterministic source-based scoring
-- `projector`: configurable output selection, renaming, and missing-value handling
-- `validator`: schema enforcement
-- `config`: project and runtime configuration loading
-- `utils`: shared helpers such as source-priority logic
+- `models`: Defines canonical dataclasses and result containers.
+- `parsers`: Handles source-specific file ingestion.
+- `normalizers`: Standardizes and cleans field values.
+- `merger`: Handles conflict resolution and deduplication.
+- `provenance`: Maintains field-level output lineage.
+- `confidence`: Calculates deterministic confidence scores based on sources.
+- `projector`: Handles configurable output selection, field renaming, and missing values.
+- `validator`: Ensures the output follows the required schema.
+- `config`: Loads project and runtime configurations.
+- `utils`: Provides common helper functions, such as source-priority logic.
 
 ## Data Flow
 
@@ -34,21 +35,21 @@ Raw file -> parser -> `Candidate` -> normalizer -> normalized `Candidate` -> mer
 
 ## Design Decisions
 
-- Dataclasses were used instead of heavier modeling libraries to keep the assignment dependency-light and explicit.
-- Engines contain business behavior; service wrappers keep wiring simple and testable.
-- Runtime configuration is JSON-based so output shape can change without code changes.
-- Validation happens after projection, which guarantees the serialized contract is checked rather than only the internal model.
+- Dataclasses were chosen instead of heavier modeling libraries to keep the project lightweight and easy to understand.
+- Engines handle the main business logic, while service wrappers manage the wiring between components.
+- JSON-based runtime configuration allows the output structure to be modified without changing the code.
+- Validation is performed after projection to ensure that the final serialized output follows the required contract rather than validating only the internal model.
 
-## Why The Architecture Is Modular
+## Why the Architecture Is Modular
 
-- Each layer can be unit-tested independently.
-- New sources can be added by implementing another parser and registering it.
-- Projection and validation are isolated from parsing and normalization concerns.
-- The CLI does not own business logic, which keeps orchestration reusable from tests or future APIs.
+- Each component can be tested independently through unit tests.
+- New data sources can be supported by adding and registering another parser.
+- Projection and validation are separated from parsing and normalization.
+- The CLI does not contain business logic, making the pipeline reusable in tests and future APIs.
 
 ## Trade-Offs
 
-- File-type detection is extension-based, which is simple but less robust than content sniffing.
-- The current pipeline merges all parsed candidates into one record, which is sufficient for the assignment but not full identity resolution.
-- Confidence depends on provenance. Because current parsers do not populate detailed provenance, many populated fields currently resolve to `Unknown`.
-- A custom schema validator keeps dependencies low, but it is narrower than full JSON Schema support.
+- File-type detection is based on file extensions, which is simple but less reliable than checking the actual file content.
+- The current pipeline combines all parsed candidates into one record. This is sufficient for the assignment but does not provide complete identity resolution.
+- Confidence scoring depends on provenance. Since the current parsers do not provide detailed provenance information, many populated fields currently receive an `Unknown` value.
+- The custom schema validator reduces external dependencies but supports fewer features than a complete JSON Schema implementation.
